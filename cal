@@ -1,0 +1,260 @@
+import math
+# นำเข้าฟังก์ชันสำเร็จรูปสำหรับคำนวณค่าสถิติพื้นฐานจากไลบรารี statistics
+from statistics import mean, median, mode 
+
+# ส่วนนี้ใช้สำหรับสร้างตารางให้สวยงามด้วยไลบรารี tabulate
+try:
+    from tabulate import tabulate
+    HAVE_TABULATE = True
+except:
+    HAVE_TABULATE = False
+    print("⚠️ ไม่พบไลบรารี tabulate: การแสดงตารางจะใช้รูปแบบพื้นฐาน")
+
+# =========================
+# ส่วนที่ 1: ไม่แจกแจงความถี่ (Ungrouped Data)
+# =========================
+def ungrouped_data_stats():
+    """ไม่แจกแจงความถี่"""
+    print("\n=== 📊 คำนวณสถิติจากข้อมูลดิบ ===")
+    
+    # 1. รับข้อมูลจากผู้ใช้
+    user_input = input("ป้อนตัวเลข (คั่นด้วยช่องว่าง เช่น 10 15 20 20 30): ")
+    # แปลงสตริงที่รับมาให้เป็นลิสต์ของจำนวนเต็ม
+    numbers = [int(x) for x in user_input.split() if x.isdigit() and 1 <= int(x) <= 999]
+
+    if len(numbers) < 2:
+        print("❌ ต้องมีข้อมูลที่ถูกต้องอย่างน้อย 2 ค่า เพื่อคำนวณค่าเบี่ยงเบนมาตรฐานและความแปรปรวน")
+        return
+
+    # 2. เตรียมข้อมูล
+    numbers.sort() # เรียงลำดับข้อมูล
+    n = len(numbers) # จำนวนข้อมูลทั้งหมด (N)
+
+    # 3. คำนวณสถิติพื้นฐาน (ใช้ฟังก์ชันสำเร็จรูป)
+    mean_value = mean(numbers) # ค่าเฉลี่ย
+    median_value = median(numbers) # มัธยฐาน
+    try:
+        mode_value = mode(numbers) # ฐานนิยม
+    except Exception:
+        mode_value = "ไม่มีฐานนิยม (ค่าซ้ำเท่ากันหลายค่า)"
+
+    # 4. คำนวณค่าการกระจาย
+    # ค่าเบี่ยงเบนเฉลี่ย (Mean Deviation, MD)
+    # สูตร: ผลรวม(|x - Mean|) / N
+    mean_deviation = sum(abs(x - mean_value) for x in numbers) / n
+    
+    # ความแปรปรวน (Variance) - ใช้ N-1 สำหรับข้อมูลตัวอย่าง (Sample)
+    # สูตร: ผลรวม((x - Mean)^2) / (N - 1) 
+    variance = sum((x - mean_value) ** 2 for x in numbers) / (n - 1) 
+    
+    # ส่วนเบี่ยงเบนมาตรฐาน (Standard Deviation, SD)
+    # สูตร: รากที่สองของความแปรปรวน
+    std_dev = math.sqrt(variance)
+
+    # 5. แสดงผลลัพธ์
+    print("\n===== ✅ ผลลัพธ์สำหรับข้อมูลดิบ =====")
+    print(f"จำนวนข้อมูล (N): {n}")
+    print(f"ค่าต่ำสุด (Min): {min(numbers)}")
+    print(f"ค่าสูงสุด (Max): {max(numbers)}")
+    print("--- ค่ากลางของข้อมูล ---")
+    print(f"ค่าเฉลี่ย (Mean): {mean_value:.2f}")
+    print(f"มัธยฐาน (Median): {median_value}")
+    print(f"ฐานนิยม (Mode): {mode_value}")
+    print("--- ค่าการกระจายของข้อมูล ---")
+    print(f"ค่าเบี่ยงเบนเฉลี่ย (MD): {mean_deviation:.2f}")
+    print(f"ความแปรปรวน (Variance): {variance:.2f}")
+    print(f"ส่วนเบี่ยงเบนมาตรฐาน (SD): {std_dev:.2f}")
+
+# =========================
+# ส่วนที่ 2: ข้อมูลแจกแจงความถี่ 
+# =========================
+def grouped_data_stats():
+    """คำนวณสถิติสำหรับข้อมูลแจกแจงความถี่"""
+    print("\n=== 📑 คำนวณสถิติจากข้อมูลแจกแจงความถี่ ===")
+    print("ตัวอย่างการป้อนข้อมูล: 10-19:1, 20-29:6, 30-39:9")
+    
+    user_input = input(">> ").replace(" ", "")
+    entries = [x for x in user_input.split(",") if x]
+
+    class_intervals = [] # ลิสต์สำหรับเก็บช่วงคะแนน (Lo, Hi)
+    frequencies = [] # ลิสต์สำหรับเก็บความถี่ (f)
+
+    # 1. แปลงข้อมูลที่ผู้ใช้ป้อนให้เป็นโครงสร้างข้อมูลที่ใช้งานได้
+    for entry in entries:
+        try:
+            range_part, freq = entry.split(":") # แยก ช่วง กับ ความถี่
+            low, high = map(int, range_part.split("-")) # แยก Lo กับ Hi
+            freq = int(freq)
+            if freq <= 0:
+                print("❌ ความถี่ต้องเป็นจำนวนเต็มบวก")
+                return
+            class_intervals.append((low, high))
+            frequencies.append(freq)
+        except:
+            print(f"❌ รูปแบบข้อมูลไม่ถูกต้อง: {entry} (ต้องเป็น Lo-Hi:f)")
+            return
+            
+    if len(class_intervals) < 2 or sum(frequencies) < 2:
+        print("❌ ต้องมีข้อมูลอย่างน้อย 2 ชั้น และความถี่รวมอย่างน้อย 2")
+        return
+
+    # 2. คำนวณค่าพื้นฐานสำหรับตาราง
+    N = sum(frequencies) # ความถี่รวมทั้งหมด (N)
+    # จุดกึ่งกลางชั้น (x) = (Lo + Hi) / 2
+    midpoints = [(lo + hi) / 2 for lo, hi in class_intervals]
+    
+    # ความกว้างของอันตรภาคชั้น (I)
+    class_width = (class_intervals[0][1] - class_intervals[0][0]) + 1 
+    
+    # ขอบเขตชั้นล่างที่แท้จริง (L_True) = Lo - 0.5
+    lower_boundaries = [lo - 0.5 for lo, hi in class_intervals]
+
+    # คำนวณ fx (f * x) และ fx^2 (f * x^2)
+    fx = [f * x for f, x in zip(frequencies, midpoints)]
+    fx2 = [f * (x ** 2) for f, x in zip(frequencies, midpoints)]
+    
+    # ความถี่สะสม (F)
+    cumulative = [sum(frequencies[:i+1]) for i in range(len(frequencies))]
+    
+    # 3. คำนวณค่าสถิติหลัก
+    
+    # ค่าเฉลี่ย ($\bar{x}$)
+    # สูตร: $\sum fx / N$
+    mean_value = sum(fx) / N
+
+    # ความแปรปรวน (Sample Variance)
+    # สูตร: $[\sum fx^2 - (\sum fx)^2/N] / (N-1)$
+    variance = (sum(fx2) - (sum(fx)**2)/N) / (N-1) 
+    
+    # ส่วนเบี่ยงเบนมาตรฐาน (SD)
+    std_dev = math.sqrt(variance)
+    
+    # **มัธยฐาน (Median)**
+    # ตำแหน่งมัธยฐาน = $N/2$
+    median_pos = N / 2
+    # หาชั้นที่มีมัธยฐานตกอยู่
+    median_index = next(i for i, cum in enumerate(cumulative) if cum >= median_pos)
+    L_median = lower_boundaries[median_index] # ขอบเขตล่างของชั้นมัธยฐาน
+    F_before = cumulative[median_index-1] if median_index > 0 else 0 # ความถี่สะสมก่อนถึงชั้นมัธยฐาน
+    f_median = frequencies[median_index] # ความถี่ของชั้นมัธยฐาน
+    # สูตร: $L_{Med} + [(N/2 - F_{ก่อน}) / f_{Med}] \times I$
+    median_value = L_median + ((median_pos - F_before)/f_median) * class_width
+
+    # **ฐานนิยม (Mode)**
+    # หาชั้นที่มีความถี่สูงสุด
+    modal_index = frequencies.index(max(frequencies))
+    Lm = lower_boundaries[modal_index] # ขอบเขตล่างของชั้นฐานนิยม
+    # d1: ผลต่างความถี่ชั้นฐานนิยมกับชั้นก่อนหน้า
+    d1 = frequencies[modal_index] - (frequencies[modal_index-1] if modal_index > 0 else 0)
+    # d2: ผลต่างความถี่ชั้นฐานนิยมกับชั้นถัดไป
+    d2 = frequencies[modal_index] - (frequencies[modal_index+1] if modal_index < len(frequencies) - 1 else 0)
+    # สูตร: $L_{Mo} + [d_1 / (d_1 + d_2)] \times I$
+    mode_value = Lm + (d1/(d1+d2)) * class_width if (d1 + d2) != 0 else Lm
+    
+    # **ควอไทล์ (Quartile)**
+    def quartile(q):
+        """ฟังก์ชันคำนวณควอไทล์ (Q1, Q2, Q3)"""
+        # ตำแหน่งควอไทล์: $q \times N / 4$
+        pos = q * N / 4
+        # หาชั้นที่มีควอไทล์ตกอยู่
+        index = next(i for i, cum in enumerate(cumulative) if cum >= pos)
+        Lq = lower_boundaries[index] # ขอบเขตล่างของชั้นควอไทล์
+        F_before_q = cumulative[index-1] if index > 0 else 0 # ความถี่สะสมก่อนถึงชั้นควอไทล์
+        fq = frequencies[index] # ความถี่ของชั้นควอไทล์
+        # สูตร: $L_Q + [(qN/4 - F_{ก่อน}) / f_Q] \times I$
+        return Lq + ((pos - F_before_q)/fq) * class_width
+
+    Q1 = quartile(1)
+    Q3 = quartile(3)
+    # ความเบี่ยงเบนควอไทล์ (Q.D) = $(Q3 - Q1) / 2$
+    QD = (Q3 - Q1)/2
+
+    # 4. สร้างตารางแจกแจงความถี่
+    
+    # พิสัย (Range)
+    R_upper_bound = class_intervals[-1][1] + 0.5 # ขอบเขตบนสุดของชั้นสุดท้าย
+    R_lower_bound = class_intervals[0][0] - 0.5 # ขอบเขตล่างสุดของชั้นแรก
+    R = R_upper_bound - R_lower_bound
+    
+    # สัดส่วนและร้อยละ
+    proportion = [f / N for f in frequencies]
+    percent = [p * 100 for p in proportion]
+
+    table = []
+    for i in range(len(class_intervals)):
+        lo, hi = class_intervals[i]
+        table.append([
+            f"{lo}-{hi}", lo, hi, lower_boundaries[i], 
+            round(midpoints[i], 1), # x
+            frequencies[i], cumulative[i], # f, F
+            round(fx[i], 1), # fx
+            round(proportion[i], 3), # สัดส่วน
+            round(percent[i], 2) # ร้อยละ
+        ])
+    
+    # แถวรวม
+    table.append([
+        "รวม", "-", "-", "-", "-", N, "-", 
+        round(sum(fx), 1),
+        round(sum(proportion), 3), round(sum(percent), 2)
+    ])
+
+    headers = ["ช่วงคะแนน", "Lo", "Hi", "L_True", "x (Midpoint)", "f (Freq.)", "F (Cum. Freq.)", "fx", "สัดส่วน", "ร้อยละ (%)"]
+    print("\n===== 📑 ตารางแจกแจงความถี่ =====")
+    
+    # ใช้ tabulate ถ้ามี เพื่อให้ตารางสวยงาม
+    if HAVE_TABULATE:
+        print(tabulate(table, headers=headers, tablefmt="grid"))
+    else:
+        # การแสดงผลแบบไม่มี tabulate
+        print(f"{'ช่วงคะแนน':<10} {'Lo':<5} {'Hi':<5} {'L_True':<8} {'x':<12} {'f':<8} {'F':<16} {'fx':<10} {'สัดส่วน':<8} {'ร้อยละ':<8}")
+        for row in table:
+             print(f"{row[0]:<10} {row[1]:<5} {row[2]:<5} {row[3]:<8} {row[4]:<12} {row[5]:<8} {row[6]:<16} {row[7]:<10} {row[8]:<8} {row[9]:<8}")
+
+
+    # 5. แสดงผลลัพธ์
+    print("\n===== ✅ ค่าสถิติสำหรับข้อมูลแจกแจงความถี่ =====")
+    print(f"N (ความถี่รวม) = {N}, พิสัย (R) = {R:.2f}, ความกว้างของชั้น (I) = {class_width}")
+    print("--- ค่ากลางและตำแหน่งของข้อมูล ---")
+    print(f"ค่าเฉลี่ย (Mean): {mean_value:.2f}")
+    print(f"มัธยฐาน (Median): {median_value:.2f}")
+    print(f"ฐานนิยม (Mode): {mode_value:.2f}")
+    print(f"ควอไทล์ที่ 1 (Q1): {Q1:.2f}")
+    print(f"ควอไทล์ที่ 3 (Q3): {Q3:.2f}")
+    print("--- ค่าการกระจายของข้อมูล ---")
+    print(f"ความเบี่ยงเบนควอไทล์ (Q.D): {QD:.2f}")
+    print(f"ความแปรปรวน (Variance): {variance:.2f}")
+    print(f"ส่วนเบี่ยงเบนมาตรฐาน (SD): {std_dev:.2f}")
+
+# =========================
+# โปรแกรมหลัก (Main Program)
+# =========================
+def main():
+    """ฟังก์ชันหลักสำหรับเริ่มโปรแกรมและจัดการเมนู"""
+    while True:
+        print("\n===== 🧮 โปรแกรมคำนวณค่าสถิติ =====")
+        print("1. ไม่แจกแจงความถี่ (Ungrouped Data)")
+        print("2. ข้อมูลแจกแจงความถี่ (Grouped Data)")
+        print("3. ออกจากโปรแกรม")
+        choice = input("เลือกประเภทข้อมูล (1/2/3): ")
+
+        if choice == "1":
+            ungrouped_data_stats()
+        elif choice == "2":
+            grouped_data_stats()
+        elif choice == "3":
+            print("👋 ขอบคุณที่ใช้งานโปรแกรม!")
+            break
+        else:
+            print("❌ กรุณาเลือก 1, 2 หรือ 3 เท่านั้น")
+        
+        # ถามซ้ำหลังจากคำนวณเสร็จ
+        if choice in ["1", "2"]:
+            again = input("\nต้องการคำนวณอีกครั้งหรือไม่ (y/n): ").lower()
+            if again != "y":
+                print("👋 ขอบคุณที่ใช้งานโปรแกรม!")
+                break
+
+# ตรวจสอบว่าไฟล์นี้ถูกรันโดยตรงหรือไม่ และเริ่มฟังก์ชัน main()
+if __name__ == "__main__":
+    main()
